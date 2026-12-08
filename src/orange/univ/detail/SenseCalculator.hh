@@ -170,7 +170,8 @@ CELER_FUNCTION auto SenseCalculator<DirT>::operator()(FaceId face_id) -> Sense
     {
         // Calculate sense
         LocalSurfaceId surf = vol_.get_surface(face_id);
-        SignedSense ss = visit_.visit_aligned_fast(CalcSense{pos_}, surf);
+        FaceRecord const& rec = vol_.face_records()[face_id.unchecked_get()];
+        SignedSense ss = visit_.visit_face_fast(CalcSense{pos_}, rec, surf);
         bool const on_face = (ss == SignedSense::on);
         if constexpr (use_direction)
         {

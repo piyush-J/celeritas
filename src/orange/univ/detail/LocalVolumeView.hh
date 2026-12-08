@@ -66,6 +66,9 @@ class LocalVolumeView
     // Get all surface IDs for the volume
     CELER_FORCEINLINE_FUNCTION SpanLocalSurf faces() const;
 
+    // Get the type/plane records of all faces, parallel to faces()
+    CELER_FORCEINLINE_FUNCTION Span<FaceRecord const> face_records() const;
+
     // Get logic definition
     CELER_FORCEINLINE_FUNCTION SpanLogic logic() const;
 
@@ -177,6 +180,15 @@ CELER_FUNCTION FaceId LocalVolumeView::find_face(LocalSurfaceId surface) const
 CELER_FUNCTION LdgSpan<LocalSurfaceId const> LocalVolumeView::faces() const
 {
     return params_.local_surface_ids[def_.faces];
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Get the type and plane-position records of the faces of this volume.
+ */
+CELER_FUNCTION Span<FaceRecord const> LocalVolumeView::face_records() const
+{
+    return params_.face_records[def_.face_records];
 }
 
 //---------------------------------------------------------------------------//

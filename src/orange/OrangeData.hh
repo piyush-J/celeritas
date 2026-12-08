@@ -77,6 +77,25 @@ struct OrangeParamsScalars
 
 //---------------------------------------------------------------------------//
 /*!
+ * Surface type and plane position of one volume face.
+ *
+ * What: a copy, made at construction, of the data that the face loops need
+ * for axis-aligned planes (px, py, pz), stored per face in face order.
+ * Why it is faster: the loops read one record per face instead of the
+ * dependent chain face -> surface -> type -> data offset -> real id -> real.
+ * Why it is exact: \c position is the same value that \c PlaneAligned
+ * reads, and the faces are visited in the same order. For other surface
+ * types only \c type is meaningful and the loops use the surface visitor.
+ * Found by CDES. It uses the \c AnyPlaneAligned path.
+ */
+struct FaceRecord
+{
+    real_type position{0};
+    unsigned int type{0};
+};
+
+//---------------------------------------------------------------------------//
+/*!
  * Data for a single local volume definition inside a unit.
  *
  * - This record defines an *implementation volume* which may correspond to
@@ -89,6 +108,7 @@ struct OrangeParamsScalars
 struct LocalVolumeRecord
 {
     ItemRange<LocalSurfaceId> faces;
+    ItemRange<FaceRecord> face_records;  //!< Parallel to faces
     ItemRange<logic_int> logic;
 
     logic_int max_intersections{0};
@@ -386,6 +406,7 @@ struct OrangeParamsData
 
     // Low-level storage
     Items<LocalSurfaceId> local_surface_ids;
+    Items<FaceRecord> face_records;
     Items<LocalVolumeId> local_volume_ids;
     Items<RealId> real_ids;
     Items<vol_level_uint> vl_uints;
@@ -433,6 +454,7 @@ struct OrangeParamsData
         bvh_tree_data = other.bvh_tree_data;
 
         local_surface_ids = other.local_surface_ids;
+        face_records = other.face_records;
         local_volume_ids = other.local_volume_ids;
         real_ids = other.real_ids;
         vl_uints = other.vl_uints;

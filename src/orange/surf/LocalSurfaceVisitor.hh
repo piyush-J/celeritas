@@ -58,6 +58,11 @@ class LocalSurfaceVisitor
     inline CELER_FUNCTION decltype(auto) visit_aligned_fast(F&& typed_visitor,
                                                             LocalSurfaceId t);
 
+    // Same as visit_aligned_fast, reading px/py/pz planes from a face record
+    template<class F>
+    inline CELER_FUNCTION decltype(auto) visit_face_fast(
+        F&& typed_visitor, FaceRecord const& rec, LocalSurfaceId t);
+
   private:
     //// TYPES ////
 
@@ -152,6 +157,25 @@ CELER_FUNCTION decltype(auto) LocalSurfaceVisitor::visit_aligned_fast(
             return func(this->make_surface<S>(id));
         },
         st);
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Apply the function to a face, using its face record for px/py/pz planes.
+ *
+ * The record holds the same type and plane position that
+ * \c visit_aligned_fast loads through the surface ID, so the result is
+ * identical; only other surface types are visited through \c id .
+ */
+template<class F>
+CELER_FUNCTION decltype(auto) LocalSurfaceVisitor::visit_face_fast(
+    F&& func, FaceRecord const& rec, LocalSurfaceId id)
+{
+    if (rec.type <= 2u)
+    {
+        return func(detail::AnyPlaneAligned{rec.type, rec.position});
+    }
+    return this->visit_aligned_fast(func, id);
 }
 #endif
 

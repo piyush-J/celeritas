@@ -431,6 +431,7 @@ UnitInserter::UnitInserter(UniverseInserter* insert_universe,
     , insert_universe_{insert_universe}
     , simple_units_{&orange_data_->simple_units}
     , local_surface_ids_{&orange_data_->local_surface_ids}
+    , face_records_{&orange_data_->face_records}
     , local_volume_ids_{&orange_data_->local_volume_ids}
     , real_ids_{&orange_data_->real_ids}
     , vl_uints_{&orange_data_->vl_uints}
@@ -650,6 +651,23 @@ LocalVolumeRecord UnitInserter::insert_volume(
     LocalVolumeRecord output;
     output.faces
         = local_surface_ids_.insert_back(v.faces.begin(), v.faces.end());
+
+    // Copy each face's type and, for px/py/pz, its plane position (not
+    // deduplicated: identical face lists of different units differ here)
+    std::vector<FaceRecord> face_records(v.faces.size());
+    for (auto i : range(v.faces.size()))
+    {
+        LocalSurfaceId sid = v.faces[i];
+        SurfaceType st = params_cref.surface_types[surf_record.types[sid]];
+        face_records[i].type = static_cast<unsigned int>(st);
+        if (face_records[i].type <= 2u)
+        {
+            auto offset = params_cref.real_ids[surf_record.data_offsets[sid]];
+            face_records[i].position = params_cref.reals[offset];
+        }
+    }
+    output.face_records
+        = face_records_.insert_back(face_records.begin(), face_records.end());
     output.logic = logic_ints_.insert_back(v.logic.begin(), v.logic.end());
     output.max_intersections = static_cast<logic_int>(max_intersections);
     // The pure-conjunction flag is set only below, with its packed terms

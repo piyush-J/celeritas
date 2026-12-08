@@ -62,6 +62,7 @@ class UnitInserter
     CollectionBuilder<SimpleUnitRecord> simple_units_;
 
     DedupeCollectionBuilder<LocalSurfaceId> local_surface_ids_;
+    CollectionBuilder<FaceRecord> face_records_;
     DedupeCollectionBuilder<LocalVolumeId> local_volume_ids_;
     DedupeCollectionBuilder<OpaqueId<real_type>> real_ids_;
     DedupeCollectionBuilder<vol_level_uint> vl_uints_;
