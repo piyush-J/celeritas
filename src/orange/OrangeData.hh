@@ -476,7 +476,7 @@ struct OrangeStateData
     StateItems<LocalSurfaceId> next_surf;
     StateItems<Sense> next_sense;
 
-    // State with dimensions {num_tracks, scalars.num_univ_levels}
+    // State with dimensions {scalars.num_univ_levels, num_tracks}
     Items<Real3> pos;
     Items<Real3> dir;
     Items<LocalVolumeId> vol;

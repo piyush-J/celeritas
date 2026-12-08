@@ -87,15 +87,27 @@ class LevelStateAccessor
 //---------------------------------------------------------------------------//
 /*!
  * Construct from states and indices.
+ *
+ * The per-level fields are stored level-major, \c {ulev}{track}: index =
+ * ulev * num_tracks + track. Neighboring threads (neighboring track slots)
+ * that access the same level then read contiguous memory, so a warp's
+ * position/direction loads touch far fewer memory sectors than with the
+ * track-major index (track * num_univ_levels + ulev), where neighbors are
+ * \c num_univ_levels elements apart. Only the address changes: every value
+ * and every computation is the same.
+ *
+ * Found by CDES.
  */
 CELER_FUNCTION LevelStateAccessor::LevelStateAccessor(
     OrangeParamsScalars const& scalars,
     StateRef const* states,
     TrackSlotId tid,
     UnivLevelId ulev_id)
-    : s_(*states), index_(tid.get() * scalars.num_univ_levels + ulev_id.get())
+    : s_(*states), index_(ulev_id.get() * states->size() + tid.get())
 {
+    CELER_EXPECT(tid < states->size());
     CELER_EXPECT(ulev_id < scalars.num_univ_levels);
+    CELER_DISCARD(scalars);
 }
 
 //---------------------------------------------------------------------------//
