@@ -253,6 +253,16 @@ CELER_FUNCTION auto SimpleUnitTracker::cross_boundary(
 
         VolumeView vol = this->make_local_volume(id);
         detail::OnFace face{detail::find_face(vol, state.surface)};
+        if (!face)
+        {
+            // The volume on the far side of the crossed surface is bounded
+            // by it: the same assumption as the connectivity (neighbor)
+            // search below. Rejecting other BVH candidates here skips their
+            // full CSG evaluation, the largest cost of boundary
+            // initialization when the crossing point lies inside many
+            // bounding boxes.
+            return false;
+        }
         auto calc_senses = detail::SenseCalculator(
             this->make_surface_visitor(), vol, state.pos, face);
 
