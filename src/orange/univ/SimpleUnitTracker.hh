@@ -536,6 +536,33 @@ CELER_FUNCTION bool SimpleUnitTracker::eval_logic(VolumeView const& vol,
         }
         return true;
     }
+    if (vol.clause_logic())
+    {
+        // AND of OR-clauses (see UnitInserter's pack_clause_logic): same
+        // literals in the same order as the infix tokens, skipping the rest
+        // of a clause once it is true and stopping at the first false clause,
+        // exactly as the infix evaluator's short circuits do. One byte per
+        // literal instead of a token walk with operator branches.
+        bool clause = false;
+        for (std::uint8_t lit : vol.clause_literals())
+        {
+            if (!clause)
+            {
+                FaceId const face{static_cast<FaceId::size_type>(lit & 0x3fu)};
+                clause = (static_cast<bool>(calc_sense(face))
+                          == static_cast<bool>(lit & 0x40u));
+            }
+            if (lit & 0x80u)
+            {
+                if (!clause)
+                {
+                    return false;
+                }
+                clause = false;
+            }
+        }
+        return true;
+    }
     return LogicEvaluator(vol.logic())(calc_sense);
 }
 
