@@ -7,6 +7,7 @@
 #pragma once
 
 #include "corecel/cont/IdStack.hh"
+#include "corecel/math/Algorithms.hh"
 #include "orange/OrangeTypes.hh"
 
 #include "BvhView.hh"
@@ -65,6 +66,10 @@ class BvhEnclosingVolFinder
     // Determine if a single bbox contains the point
     inline CELER_FUNCTION bool visit_bbox(LocalVolumeId const& id,
                                           Real3 const& pos) const;
+
+    // Point-in-box test (faces inclusive) without short-circuiting
+    static inline CELER_FUNCTION bool is_inside_edge(FastBBox const& bbox,
+                                                     Real3 const& pos);
 };
 
 //---------------------------------------------------------------------------//
@@ -113,7 +118,7 @@ CELER_FUNCTION LocalVolumeId BvhEnclosingVolFinder::operator()(
             stack.pop();
             for (auto s : {Side::right, Side::left})
             {
-                if (is_inside(node.bbox(s), pos))
+                if (is_inside_edge(node.bbox(s), pos))
                 {
                     stack.push(node.child(s));
                 }
@@ -170,6 +175,33 @@ CELER_FUNCTION bool BvhEnclosingVolFinder::visit_bbox(LocalVolumeId const& id,
                                                       Real3 const& point) const
 {
     return is_inside(view_.bbox(id), point);
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Point-in-box test (faces inclusive) without short-circuiting.
+ *
+ * Found by CDES.
+ * What: evaluate all six side-effect-free comparisons and combine them with
+ * a non-short-circuiting AND (\c logical_all) instead of the \c && chain of
+ * \c is_inside. The six loads and compares issue together and fold into one
+ * predicate instead of up to six divergent early exits. (This is the idea of
+ * #2422, applied to the enclosing finder's edge test.)
+ * Why it is exact: same comparisons, same operands, same inclusive faces;
+ * only the evaluation order changes, and none of them has side effects. NaN
+ * coordinates still compare false.
+ */
+CELER_FUNCTION bool BvhEnclosingVolFinder::is_inside_edge(FastBBox const& bbox,
+                                                          Real3 const& pos)
+{
+    auto const& lo = bbox.lower();
+    auto const& hi = bbox.upper();
+    return logical_all(lo[0] <= pos[0],
+                       pos[0] <= hi[0],
+                       lo[1] <= pos[1],
+                       pos[1] <= hi[1],
+                       lo[2] <= pos[2],
+                       pos[2] <= hi[2]);
 }
 
 //---------------------------------------------------------------------------//
