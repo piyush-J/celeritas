@@ -231,6 +231,35 @@ TEST_F(PackedLogicTest, conjunction)
     });
 }
 
+TEST_F(PackedLogicTest, face_records)
+{
+    auto const& host_ref = this->host_params();
+    auto const& surfaces = host_ref.simple_units[SimpleUnitId{0}].surfaces;
+    LocalVolumeView box = this->find_view("box");
+    auto faces = box.faces();
+    auto records = box.face_records();
+    ASSERT_EQ(faces.size(), records.size());
+
+    real_type const expected_position[] = {0, 1, 0, 1, 0, 1};
+    for (auto i : range(faces.size()))
+    {
+        LocalSurfaceId sid = faces[i];
+        FaceRecord rec = records[i];
+        SurfaceType type = host_ref.surface_types[surfaces.types[sid]];
+        SurfacesRecord::RealId offset
+            = host_ref.real_ids[surfaces.data_offsets[sid]];
+        EXPECT_EQ(static_cast<unsigned int>(type), rec.type) << i;
+        EXPECT_EQ(offset.unchecked_get(), rec.real_offset) << i;
+        EXPECT_EQ(expected_position[i], rec.position) << i;
+    }
+
+    // Other surface types keep only the type and data offset
+    LocalVolumeView exterior = this->find_view("exterior");
+    FaceRecord rec = exterior.face_records()[0];
+    EXPECT_EQ(static_cast<unsigned int>(SurfaceType::sc), rec.type);
+    EXPECT_EQ(0, rec.position);
+}
+
 //---------------------------------------------------------------------------//
 }  // namespace test
 }  // namespace detail
