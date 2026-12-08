@@ -1273,15 +1273,19 @@ OrangeTrackView::next_surf() const
  */
 CELER_FUNCTION detail::TempNextFace OrangeTrackView::make_temp_next() const
 {
-    auto const max_isect = params_.scalars.max_intersections;
-    auto offset = track_slot_.get() * max_isect;
+    // Scratch is stored {intersection}{track}: intersection i of this track
+    // is at i * num_tracks + track (see detail::StridedPtr)
+    auto const offset = track_slot_.get();
+    auto const stride = states_.size();
 
     detail::TempNextFace result;
-    result.face = states_.temp_face[AllItems<FaceId>{}].data() + offset;
-    result.distance = states_.temp_distance[AllItems<real_type>{}].data()
-                      + offset;
-    result.isect = states_.temp_isect[AllItems<size_type>{}].data() + offset;
-    result.size = max_isect;
+    result.face
+        = {states_.temp_face[AllItems<FaceId>{}].data() + offset, stride};
+    result.distance = {
+        states_.temp_distance[AllItems<real_type>{}].data() + offset, stride};
+    result.isect
+        = {states_.temp_isect[AllItems<size_type>{}].data() + offset, stride};
+    result.size = params_.scalars.max_intersections;
 
     return result;
 }

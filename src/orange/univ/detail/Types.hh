@@ -6,6 +6,10 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
+#include <cstddef>
+#include <iterator>
+#include <type_traits>
+
 #include "corecel/OpaqueId.hh"
 #include "orange/OrangeTypes.hh"
 #include "orange/SenseUtils.hh"
@@ -124,6 +128,89 @@ struct Initialization
 
 //---------------------------------------------------------------------------//
 /*!
+ * Pointer to every \c stride -th element: a minimal random-access iterator.
+ *
+ * What: the per-track intersection scratch is stored
+ * \c {intersection}{track} on the device, so element \c i of a track's list
+ * is at \c i*num_tracks+track and is reached through this strided pointer.
+ *
+ * Why it is faster: neighboring threads write and read their i-th
+ * intersection at neighboring addresses (a few 32-byte sectors per warp)
+ * instead of \c max_intersections words apart (one sector per thread).
+ *
+ * Why it is exact: only the addresses change. Every element is read and
+ * written in the same order with the same values, and the heap sort only
+ * uses index arithmetic, so it performs the same comparisons and swaps.
+ *
+ * Found by CDES.
+ */
+template<class T>
+class StridedPtr
+{
+  public:
+    //!@{
+    //! \name Iterator traits (used by \c celeritas::sort)
+    using value_type = std::remove_const_t<T>;
+    using difference_type = std::ptrdiff_t;
+    using pointer = T*;
+    using reference = T&;
+    using iterator_category = std::random_access_iterator_tag;
+    //!@}
+
+  public:
+    StridedPtr() = default;
+
+    //! Contiguous storage (stride 1), e.g. host-side test scratch
+    CELER_FORCEINLINE_FUNCTION StridedPtr(T* p) : p_{p} {}
+
+    //! Every \c stride -th element starting at \c p
+    CELER_FORCEINLINE_FUNCTION StridedPtr(T* p, size_type stride)
+        : p_{p}, stride_{static_cast<difference_type>(stride)}
+    {
+    }
+
+    CELER_FORCEINLINE_FUNCTION reference operator*() const { return *p_; }
+    CELER_FORCEINLINE_FUNCTION reference operator[](difference_type i) const
+    {
+        return p_[i * stride_];
+    }
+    CELER_FORCEINLINE_FUNCTION StridedPtr& operator+=(difference_type n)
+    {
+        p_ += n * stride_;
+        return *this;
+    }
+    CELER_FORCEINLINE_FUNCTION StridedPtr& operator++() { return *this += 1; }
+    CELER_FORCEINLINE_FUNCTION StridedPtr& operator--() { return *this += -1; }
+    CELER_FORCEINLINE_FUNCTION StridedPtr operator+(difference_type n) const
+    {
+        StridedPtr result{*this};
+        return result += n;
+    }
+    CELER_FORCEINLINE_FUNCTION difference_type operator-(
+        StridedPtr const& other) const
+    {
+        return (p_ - other.p_) / stride_;
+    }
+    CELER_FORCEINLINE_FUNCTION bool operator==(StridedPtr const& other) const
+    {
+        return p_ == other.p_;
+    }
+    CELER_FORCEINLINE_FUNCTION bool operator!=(StridedPtr const& other) const
+    {
+        return p_ != other.p_;
+    }
+    explicit CELER_FORCEINLINE_FUNCTION operator bool() const
+    {
+        return p_ != nullptr;
+    }
+
+  private:
+    T* p_{nullptr};
+    difference_type stride_{1};
+};
+
+//---------------------------------------------------------------------------//
+/*!
  * Local face IDs, distances, and ordering.
  *
  * This is temporary space for calculating the distance-to-intersection within
@@ -133,12 +220,15 @@ struct Initialization
  * The index vector \c isect is initialized with the sequence `[0, size)` to
  * allow indirect sorting of the intersections stored in the face/distance
  * pairs.
+ *
+ * On the device the scratch is stored \c {intersection}{track} (see
+ * \c OrangeTrackView::make_temp_next), so each array is strided.
  */
 struct TempNextFace
 {
-    FaceId* face{nullptr};
-    real_type* distance{nullptr};
-    size_type* isect{nullptr};
+    StridedPtr<FaceId> face;
+    StridedPtr<real_type> distance;
+    StridedPtr<size_type> isect;
 
     size_type size{0};  //!< Maximum number of intersections
 

@@ -177,9 +177,9 @@ class CalcIntersections
     Real3 const& dir_;
     size_type const on_face_idx_;
     bool const fill_isect_;
-    FaceId* const face_;
-    real_type* const distance_;
-    size_type* const isect_;
+    StridedPtr<FaceId> const face_;
+    StridedPtr<real_type> const distance_;
+    StridedPtr<size_type> const isect_;
     FaceId::size_type face_idx_{0};
     size_type isect_idx_{0};
     real_type min_distance_{0};

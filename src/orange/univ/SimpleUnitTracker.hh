@@ -725,8 +725,8 @@ CELER_FUNCTION size_type SimpleUnitTracker::sort_near_isect(
     size_type num_isect,
     real_type max_search_dist) const
 {
-    size_type* const isect = state.temp_next.isect;
-    real_type const* const dist = state.temp_next.distance;
+    auto const isect = state.temp_next.isect;
+    auto const dist = state.temp_next.distance;
     size_type num_near = 0;
     bool has_tie = false;
     for (size_type i = 0; i != num_isect; ++i)

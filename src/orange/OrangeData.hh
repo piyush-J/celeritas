@@ -516,7 +516,7 @@ struct OrangeStateData
     Items<LocalVolumeId> vol;
     Items<UnivId> univ;
 
-    // Scratch space with dimensions {track}{max_intersections}
+    // Scratch space with dimensions {max_intersections}{track}
     Items<FaceId> temp_face;
     Items<real_type> temp_distance;
     Items<size_type> temp_isect;
