@@ -15,6 +15,7 @@
 #include "corecel/cont/Range.hh"
 #include "corecel/data/Collection.hh"
 #include "corecel/data/CollectionBuilder.hh"
+#include "corecel/data/Ldg.hh"
 #include "corecel/sys/ThreadId.hh"
 #include "geocel/BoundingBox.hh"  // IWYU pragma: keep
 
@@ -99,6 +100,20 @@ struct FaceRecord
     real_type position{0};
     unsigned int type{0};
     unsigned int real_offset{0};
+
+    //! Allow loading via \c ldg: face records are read-only params
+    CELER_CONSTEXPR_FUNCTION friend FaceRecord ldg(FaceRecord const* rec)
+    {
+        using ::celeritas::ldg;
+        return FaceRecord{
+            ldg(&rec->position), ldg(&rec->type), ldg(&rec->real_offset)};
+    }
+};
+
+//! Load face records through the read-only data cache in the face loops
+template<>
+struct IsAutoLdg<FaceRecord> : std::true_type
+{
 };
 
 //---------------------------------------------------------------------------//

@@ -6,6 +6,7 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
+#include "corecel/data/Ldg.hh"
 #include "orange/OrangeTypes.hh"
 
 #include "BvhData.hh"
@@ -37,7 +38,7 @@ class BvhInternalNodeView
     inline CELER_FUNCTION BvhNodeId child(Side side) const;
 
     // Get edge bounding box for a side
-    inline CELER_FUNCTION FastBBox const& bbox(Side side) const;
+    inline CELER_FUNCTION FastBBox bbox(Side side) const;
 
   private:
     BvhInternalNode const& node_;
@@ -78,7 +79,7 @@ class BvhView
     inline CELER_FUNCTION size_type num_nodes() const;
 
     // Get the bbox for a given vol_id.
-    inline CELER_FUNCTION FastBBox const& bbox(LocalVolumeId vol_id) const;
+    inline CELER_FUNCTION FastBBox bbox(LocalVolumeId vol_id) const;
 
     // Get the vol_ids on a given leaf node
     inline CELER_FUNCTION SpanLocalVol leaf_vol_ids(BvhNodeId) const;
@@ -108,10 +109,16 @@ CELER_FUNCTION BvhInternalNodeView::BvhInternalNodeView(
 //---------------------------------------------------------------------------//
 /*!
  * Get partition axis.
+ *
+ * The node accessors load through the read-only data cache (\c ldg) and
+ * return by value. Internal nodes are params data, read-only for the whole
+ * kernel, and the upper tree levels are read by nearly every thread, so the
+ * cached loads hit more often than plain global loads. Only the load
+ * instruction changes; every value is identical.
  */
 CELER_FUNCTION Axis BvhInternalNodeView::axis() const
 {
-    return node_.axis;
+    return ldg(&node_.axis);
 }
 
 //---------------------------------------------------------------------------//
@@ -121,17 +128,17 @@ CELER_FUNCTION Axis BvhInternalNodeView::axis() const
 CELER_FUNCTION BvhNodeId BvhInternalNodeView::child(
     BvhInternalNodeView::Side side) const
 {
-    return node_.edges[side].child;
+    return ldg(&node_.edges[side].child);
 }
 
 //---------------------------------------------------------------------------//
 /*!
  * Get edge bounding box for a side.
  */
-CELER_FUNCTION FastBBox const& BvhInternalNodeView::bbox(
+CELER_FUNCTION FastBBox BvhInternalNodeView::bbox(
     BvhInternalNodeView::Side side) const
 {
-    return node_.edges[side].bbox;
+    return ldg(&node_.edges[side].bbox);
 }
 
 //---------------------------------------------------------------------------//
@@ -195,11 +202,15 @@ CELER_FUNCTION auto BvhView::num_nodes() const -> size_type
 //---------------------------------------------------------------------------//
 /*!
  *  Get the bbox for a given vol_id.
+ *
+ * Like the internal node data, the volume boxes and leaf volume ranges are
+ * read-only params loaded through the read-only data cache (\c ldg); the
+ * values are identical.
  */
-CELER_FUNCTION FastBBox const& BvhView::bbox(LocalVolumeId vol_id) const
+CELER_FUNCTION FastBBox BvhView::bbox(LocalVolumeId vol_id) const
 {
     CELER_EXPECT(vol_id.unchecked_get() < tree_.bboxes.size());
-    return storage_.bboxes[tree_.bboxes[vol_id]];
+    return ldg(&storage_.bboxes[tree_.bboxes[vol_id]]);
 }
 
 //---------------------------------------------------------------------------//
@@ -213,8 +224,7 @@ CELER_FUNCTION auto BvhView::leaf_vol_ids(BvhNodeId id) const -> SpanLocalVol
     ItemId<BvhLeafNode> leaf_id
         = tree_.leaf_nodes[*id - this->num_internal_nodes()];
     CELER_ASSERT(leaf_id < storage_.leaf_nodes.size());
-    auto&& leaf_node = storage_.leaf_nodes[leaf_id];
-    return storage_.local_volume_ids[leaf_node.vol_ids];
+    return storage_.local_volume_ids[ldg(&storage_.leaf_nodes[leaf_id].vol_ids)];
 }
 
 //---------------------------------------------------------------------------//

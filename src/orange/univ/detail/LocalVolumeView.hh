@@ -67,7 +67,7 @@ class LocalVolumeView
     CELER_FORCEINLINE_FUNCTION SpanLocalSurf faces() const;
 
     // Get the type/plane records of all faces, parallel to faces()
-    CELER_FORCEINLINE_FUNCTION Span<FaceRecord const> face_records() const;
+    CELER_FORCEINLINE_FUNCTION LdgSpan<FaceRecord const> face_records() const;
 
     // Get logic definition
     CELER_FORCEINLINE_FUNCTION SpanLogic logic() const;
@@ -198,8 +198,13 @@ CELER_FUNCTION LdgSpan<LocalSurfaceId const> LocalVolumeView::faces() const
 //---------------------------------------------------------------------------//
 /*!
  * Get the type and plane-position records of the faces of this volume.
+ *
+ * The records are loaded through the read-only data cache (\c ldg): every
+ * face loop of the intersect, boundary-crossing and sense calculations reads
+ * them, and nearby threads in the same volume share them. Only the load
+ * instruction changes, so every value is identical.
  */
-CELER_FUNCTION Span<FaceRecord const> LocalVolumeView::face_records() const
+CELER_FUNCTION LdgSpan<FaceRecord const> LocalVolumeView::face_records() const
 {
     return params_.face_records[def_.face_records];
 }
