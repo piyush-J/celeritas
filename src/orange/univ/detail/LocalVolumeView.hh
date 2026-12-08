@@ -99,6 +99,19 @@ class LocalVolumeView
         return def_.conj_terms;
     }
 
+    //! Whether the logic is an AND of OR-clauses: see clause_literals
+    CELER_FORCEINLINE_FUNCTION bool clause_logic() const
+    {
+        return def_.flags & LocalVolumeRecord::clause_logic;
+    }
+
+    //! Packed clause literals (see \c pack_clause_logic in UnitInserter)
+    CELER_FORCEINLINE_FUNCTION LdgSpan<std::uint8_t const>
+    clause_literals() const
+    {
+        return params_.clause_literals[def_.clause_literals];
+    }
+
   private:
     ParamsRef const& params_;
     LocalVolumeRecord const& def_;

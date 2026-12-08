@@ -124,6 +124,8 @@ struct LocalVolumeRecord
     OrientedBoundingZoneId obz_id;
     //! Pure conjunction terms in token order, 5 bits each: face | sense << 4
     std::uint64_t conj_terms{0};
+    //! AND-of-OR-clauses literals in token order (see clause_logic flag)
+    ItemRange<std::uint8_t> clause_literals;
 
     //! \todo For KENO geometry we will need zorder
 
@@ -134,7 +136,8 @@ struct LocalVolumeRecord
         implicit_vol = 0x2,  //!< Background/exterior volume
         simple_safety = 0x4,  //!< Fast safety calculation
         embedded_universe = 0x8,  //!< Volume contains embedded universe
-        pure_conjunction = 0x10  //!< Logic is an AND of faces: see conj_terms
+        pure_conjunction = 0x10,  //!< Logic is an AND of faces: see conj_terms
+        clause_logic = 0x20  //!< Logic is an AND of OR-clauses of faces
     };
 };
 
@@ -418,6 +421,7 @@ struct OrangeParamsData
     Items<RealId> real_ids;
     Items<vol_level_uint> vl_uints;
     Items<logic_int> logic_ints;
+    Items<std::uint8_t> clause_literals;
     Items<real_type> reals;
     Items<SurfaceType> surface_types;
     Items<ConnectivityRecord> connectivity_records;
@@ -466,6 +470,7 @@ struct OrangeParamsData
         real_ids = other.real_ids;
         vl_uints = other.vl_uints;
         logic_ints = other.logic_ints;
+        clause_literals = other.clause_literals;
         reals = other.reals;
         surface_types = other.surface_types;
         connectivity_records = other.connectivity_records;

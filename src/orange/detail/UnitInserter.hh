@@ -67,6 +67,7 @@ class UnitInserter
     DedupeCollectionBuilder<OpaqueId<real_type>> real_ids_;
     DedupeCollectionBuilder<vol_level_uint> vl_uints_;
     DedupeCollectionBuilder<logic_int> logic_ints_;
+    CollectionBuilder<std::uint8_t> clause_literals_;
     DedupeCollectionBuilder<real_type> reals_;
     DedupeCollectionBuilder<SurfaceType> surface_types_;
     CollectionBuilder<ConnectivityRecord> connectivity_records_;

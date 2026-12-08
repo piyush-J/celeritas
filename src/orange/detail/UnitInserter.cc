@@ -165,6 +165,87 @@ bool pack_pure_conjunction(
 }
 
 //---------------------------------------------------------------------------//
+/*!
+ * Pack infix logic that is an AND of OR-clauses of (possibly negated) faces.
+ *
+ * Accepted: well-formed explicit infix \c term ('&' term)* where a term is a
+ * face, \c ~face, or a parenthesized list of such literals joined by only
+ * '|' (one clause) or only '&' (one clause per literal). Each literal is a
+ * byte: the face ID in bits 0-5, the required 'true' (outside) sense in
+ * bit 6 (clear for a negated face), and bit 7 set on a clause's last literal.
+ *
+ * The infix evaluator senses these literals in token order; inside a clause
+ * it stops at the first true literal (the '|' short-circuit skips to the
+ * closing parenthesis), and the first false clause ends the evaluation (the
+ * next top-level '&' short-circuits, or it is the last term). The loop in
+ * \c SimpleUnitTracker::eval_logic reproduces this exactly, including the
+ * order of sense evaluations and so the sense calculator's on-face record.
+ */
+bool pack_clause_logic(Span<logic_int const> logic,
+                       std::vector<std::uint8_t>* literals)
+{
+    if (orange_tracking_logic != LogicNotation::infix)
+    {
+        return false;
+    }
+    std::vector<std::uint8_t> result;
+    logic_int group_op{0};  // Operator joining the open group, if any
+    bool in_group{false};
+    bool negate{false};
+    bool want_term{true};
+    for (logic_int tok : logic)
+    {
+        if (want_term && !logic::is_operator_token(tok) && tok < 64)
+        {
+            result.push_back(static_cast<std::uint8_t>(
+                tok | (negate ? 0u : 0x40u) | (in_group ? 0u : 0x80u)));
+            negate = false;
+            want_term = false;
+        }
+        else if (want_term && !negate && tok == logic::lnot)
+        {
+            negate = true;
+        }
+        else if (want_term && !negate && !in_group && tok == logic::lopen)
+        {
+            in_group = true;
+            group_op = 0;
+        }
+        else if (!want_term && (tok == logic::land || tok == logic::lor)
+                 && (in_group || tok == logic::land)
+                 && (group_op == 0 || group_op == tok))
+        {
+            if (in_group)
+            {
+                group_op = tok;
+                if (tok == logic::land)
+                {
+                    // Each literal of an AND group is its own clause
+                    result.back() |= 0x80u;
+                }
+            }
+            want_term = true;
+        }
+        else if (!want_term && in_group && tok == logic::lclose)
+        {
+            result.back() |= 0x80u;
+            in_group = false;
+            group_op = 0;
+        }
+        else
+        {
+            return false;
+        }
+    }
+    if (want_term || in_group || result.empty())
+    {
+        return false;
+    }
+    *literals = std::move(result);
+    return true;
+}
+
+//---------------------------------------------------------------------------//
 //! More readable `X = max(X, Y)` with same semantics as atomic_max
 template<class T>
 T inplace_max(T* target, T val)
@@ -437,6 +518,7 @@ UnitInserter::UnitInserter(UniverseInserter* insert_universe,
     , real_ids_{&orange_data_->real_ids}
     , vl_uints_{&orange_data_->vl_uints}
     , logic_ints_{&orange_data_->logic_ints}
+    , clause_literals_{&orange_data_->clause_literals}
     , reals_{&orange_data_->reals}
     , surface_types_{&orange_data_->surface_types}
     , connectivity_records_{&orange_data_->connectivity_records}
@@ -677,10 +759,11 @@ LocalVolumeRecord UnitInserter::insert_volume(
         = face_records_.insert_back(face_records.begin(), face_records.end());
     output.logic = logic_ints_.insert_back(v.logic.begin(), v.logic.end());
     output.max_intersections = static_cast<logic_int>(max_intersections);
-    // The pure-conjunction flag is set only below, with its packed terms
+    // The packed-logic flags are set only below, with their packed data
     output.flags = v.flags
                    & static_cast<logic_int>(
-                       ~LocalVolumeRecord::Flags::pure_conjunction);
+                       ~(LocalVolumeRecord::Flags::pure_conjunction
+                         | LocalVolumeRecord::Flags::clause_logic));
     if (simple_safety)
     {
         output.flags |= LocalVolumeRecord::Flags::simple_safety;
@@ -690,6 +773,14 @@ LocalVolumeRecord UnitInserter::insert_volume(
     {
         // Logic can be evaluated by a loop over faces (no token walk)
         output.flags |= LocalVolumeRecord::Flags::pure_conjunction;
+    }
+    else if (std::vector<std::uint8_t> literals;
+             pack_clause_logic(make_span(v.logic), &literals))
+    {
+        // Logic can be evaluated by a loop over packed literals
+        output.clause_literals
+            = clause_literals_.insert_back(literals.begin(), literals.end());
+        output.flags |= LocalVolumeRecord::Flags::clause_logic;
     }
 
     // Update global max faces/intersections/logic
