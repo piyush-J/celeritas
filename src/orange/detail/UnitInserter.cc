@@ -10,6 +10,7 @@
 #include <array>
 #include <cstdint>
 #include <iostream>
+#include <limits>
 #include <numeric>
 #include <regex>
 #include <set>
@@ -652,17 +653,23 @@ LocalVolumeRecord UnitInserter::insert_volume(
     output.faces
         = local_surface_ids_.insert_back(v.faces.begin(), v.faces.end());
 
-    // Copy each face's type and, for px/py/pz, its plane position (not
-    // deduplicated: identical face lists of different units differ here)
+    // Copy each face's type, data offset and, for px/py/pz, its plane
+    // position (not deduplicated: identical face lists of different units
+    // differ here)
     std::vector<FaceRecord> face_records(v.faces.size());
     for (auto i : range(v.faces.size()))
     {
         LocalSurfaceId sid = v.faces[i];
         SurfaceType st = params_cref.surface_types[surf_record.types[sid]];
+        SurfacesRecord::RealId offset
+            = params_cref.real_ids[surf_record.data_offsets[sid]];
+        CELER_ASSERT(offset.unchecked_get()
+                     <= std::numeric_limits<unsigned int>::max());
         face_records[i].type = static_cast<unsigned int>(st);
+        face_records[i].real_offset
+            = static_cast<unsigned int>(offset.unchecked_get());
         if (face_records[i].type <= 2u)
         {
-            auto offset = params_cref.real_ids[surf_record.data_offsets[sid]];
             face_records[i].position = params_cref.reals[offset];
         }
     }

@@ -373,12 +373,9 @@ CELER_FUNCTION auto SimpleUnitTracker::intersect(
         vol.simple_intersection(),
         state.temp_next};
     LocalSurfaceVisitor visit_surface(params_, unit_record_.surfaces);
-    auto faces = vol.faces();
-    auto face_records = vol.face_records();
-    for (auto i : range(faces.size()))
+    for (FaceRecord const& rec : vol.face_records())
     {
-        visit_surface.visit_face_fast(
-            calc_intersections, face_records[i], faces[i]);
+        visit_surface.visit_face_fast(calc_intersections, rec);
     }
     CELER_ASSERT(calc_intersections.face_idx() == vol.num_faces());
     size_type num_isect = calc_intersections.isect_idx();
@@ -825,12 +822,9 @@ CELER_FUNCTION auto SimpleUnitTracker::background_intersect(
             state.temp_next};
 
         LocalSurfaceVisitor visit_surface(params_, unit_record_.surfaces);
-        auto faces = vol.faces();
-        auto face_records = vol.face_records();
-        for (auto i : range(faces.size()))
+        for (FaceRecord const& rec : vol.face_records())
         {
-            visit_surface.visit_face_fast(
-                calc_intersections, face_records[i], faces[i]);
+            visit_surface.visit_face_fast(calc_intersections, rec);
         }
 
         size_type num_isect = calc_intersections.isect_idx();

@@ -169,9 +169,8 @@ CELER_FUNCTION auto SenseCalculator<DirT>::operator()(FaceId face_id) -> Sense
     if (face_id != face_.id())
     {
         // Calculate sense
-        LocalSurfaceId surf = vol_.get_surface(face_id);
         FaceRecord const& rec = vol_.face_records()[face_id.unchecked_get()];
-        SignedSense ss = visit_.visit_face_fast(CalcSense{pos_}, rec, surf);
+        SignedSense ss = visit_.visit_face_fast(CalcSense{pos_}, rec);
         bool const on_face = (ss == SignedSense::on);
         if constexpr (use_direction)
         {
@@ -183,7 +182,7 @@ CELER_FUNCTION auto SenseCalculator<DirT>::operator()(FaceId face_id) -> Sense
                     [&pos = this->pos_](auto&& s) {
                         return s.calc_gradient(pos).value();
                     },
-                    surf);
+                    vol_.get_surface(face_id));
                 ss = real_to_sense(dot_product(gradient, *dir_));
             }
         }

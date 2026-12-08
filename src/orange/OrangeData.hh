@@ -87,11 +87,18 @@ struct OrangeParamsScalars
  * reads, and the faces are visited in the same order. For other surface
  * types only \c type is meaningful and the loops use the surface visitor.
  * Found by CDES. It uses the \c AnyPlaneAligned path.
+ *
+ * \c real_offset is the start of the surface's data in \c reals (the same
+ * value \c LocalSurfaceVisitor::make_surface looks up), stored for every
+ * face so that other surface types are also built without the
+ * surface -> data offset -> real id lookups. With
+ * double-precision reals it fills the padding after \c type (16 bytes).
  */
 struct FaceRecord
 {
     real_type position{0};
     unsigned int type{0};
+    unsigned int real_offset{0};
 };
 
 //---------------------------------------------------------------------------//

@@ -58,10 +58,10 @@ class LocalSurfaceVisitor
     inline CELER_FUNCTION decltype(auto) visit_aligned_fast(F&& typed_visitor,
                                                             LocalSurfaceId t);
 
-    // Same as visit_aligned_fast, reading px/py/pz planes from a face record
+    // Same as visit_aligned_fast, reading the surface from a face record
     template<class F>
     inline CELER_FUNCTION decltype(auto) visit_face_fast(
-        F&& typed_visitor, FaceRecord const& rec, LocalSurfaceId t);
+        F&& typed_visitor, FaceRecord const& rec);
 
   private:
     //// TYPES ////
@@ -80,6 +80,10 @@ class LocalSurfaceVisitor
     // Construct a surface from a data offset
     template<class T>
     inline CELER_FUNCTION T make_surface(LocalSurfaceId data_offset) const;
+
+    // Construct a surface from the start of its data in the reals
+    template<class T>
+    inline CELER_FUNCTION T make_surface_at(Reals::ItemIdT offset) const;
 };
 
 //---------------------------------------------------------------------------//
@@ -161,21 +165,28 @@ CELER_FUNCTION decltype(auto) LocalSurfaceVisitor::visit_aligned_fast(
 
 //---------------------------------------------------------------------------//
 /*!
- * Apply the function to a face, using its face record for px/py/pz planes.
+ * Apply the function to a face, building the surface from its face record.
  *
- * The record holds the same type and plane position that
- * \c visit_aligned_fast loads through the surface ID, so the result is
- * identical; only other surface types are visited through \c id .
+ * The record holds the same type, plane position and data offset that
+ * \c visit_aligned_fast loads through the surface ID, so the surface is
+ * built from the same reals and the result is identical, without the
+ * dependent face -> surface -> type/data offset -> real id loads.
  */
 template<class F>
 CELER_FUNCTION decltype(auto) LocalSurfaceVisitor::visit_face_fast(
-    F&& func, FaceRecord const& rec, LocalSurfaceId id)
+    F&& func, FaceRecord const& rec)
 {
     if (rec.type <= 2u)
     {
         return func(detail::AnyPlaneAligned{rec.type, rec.position});
     }
-    return this->visit_aligned_fast(func, id);
+    return visit_surface_type(
+        [this, &func, &rec](auto s_traits) {
+            using S = typename decltype(s_traits)::type;
+            return func(
+                this->make_surface_at<S>(Reals::ItemIdT{rec.real_offset}));
+        },
+        static_cast<SurfaceType>(rec.type));
 }
 #endif
 
@@ -188,9 +199,19 @@ CELER_FUNCTION decltype(auto) LocalSurfaceVisitor::visit_face_fast(
 template<class T>
 CELER_FUNCTION T LocalSurfaceVisitor::make_surface(LocalSurfaceId id) const
 {
-    using RealIdT = Reals::ItemIdT;
+    return this->make_surface_at<T>(
+        params_.real_ids[surfaces_.data_offsets[id]]);
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Construct a surface of a given type from the start of its data.
+ */
+template<class T>
+CELER_FUNCTION T LocalSurfaceVisitor::make_surface_at(
+    Reals::ItemIdT offset) const
+{
     using RealRangeT = Reals::ItemRangeT;
-    RealIdT offset = params_.real_ids[surfaces_.data_offsets[id]];
     constexpr size_type size{T::StorageSpan::extent};
     CELER_ASSERT(offset + size <= params_.reals.size());
     auto storage_span = params_.reals[RealRangeT{offset, offset + size}];
