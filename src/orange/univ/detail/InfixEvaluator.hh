@@ -81,15 +81,25 @@ CELER_FUNCTION bool InfixEvaluator::operator()(F&& eval_sense) const
         {
             result = static_cast<bool>(eval_sense(FaceId{lgc}));
         }
-        else if ((lgc == logic::lor && result)
-                 || (lgc == logic::land && !result))
+        else if (lgc == logic::lor || lgc == logic::land)
         {
-            if (par_depth == 0)
+            // Found by CDES.
+            // What: handle both binary operators in one branch. A
+            // non-short-circuiting '&'/'|' then skips the remaining token
+            // comparisons (ltrue/lopen/lclose/lnot) that it could never
+            // match. Why it is exact: the short-circuit condition is the
+            // original one ('|' with result true, '&' with result false),
+            // and a non-short-circuiting binary operator did nothing in the
+            // original either (no other branch matches it).
+            if (result == (lgc == logic::lor))
             {
-                break;
+                if (par_depth == 0)
+                {
+                    break;
+                }
+                --par_depth;
+                i = this->short_circuit(i);
             }
-            --par_depth;
-            i = this->short_circuit(i);
         }
         else if (lgc == logic::ltrue)
         {
