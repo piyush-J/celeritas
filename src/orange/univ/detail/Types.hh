@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
 //! \file orange/univ/detail/Types.hh
+//! \sa test/orange/univ/detail/StridedPtr.test.cc
 //---------------------------------------------------------------------------//
 #pragma once
 
