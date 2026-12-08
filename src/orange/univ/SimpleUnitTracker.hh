@@ -140,6 +140,8 @@ class SimpleUnitTracker
         LocalState const&, VolumeView const&, size_type) const;
     inline CELER_FUNCTION Intersection complex_intersect(
         LocalState const&, VolumeView const&, size_type, Sense, real_type) const;
+    inline CELER_FUNCTION size_type sort_near_isect(
+        LocalState const&, size_type, real_type) const;
     inline CELER_FUNCTION Intersection background_intersect(LocalState const&,
                                                             real_type) const;
 
@@ -378,12 +380,15 @@ CELER_FUNCTION auto SimpleUnitTracker::intersect(
     {
         // Internal surfaces: sort valid intersection distances in ascending
         // order and find the closest surface that puts us outside.
-        celeritas::sort(state.temp_next.isect,
-                        state.temp_next.isect + num_isect,
-                        [&state](size_type a, size_type b) {
-                            return state.temp_next.distance[a]
-                                   < state.temp_next.distance[b];
-                        });
+        // (Insertion sort with an exact-tie fallback to the original heap
+        // sort; see sort_near_isect. Only infinite distances, which
+        // complex_intersect would reject at the first one, are dropped.)
+        num_isect = this->sort_near_isect(
+            state, num_isect, numeric_limits<real_type>::infinity());
+        if (num_isect == 0)
+        {
+            return {};
+        }
         // Call with a target sense of "inside," because we are seeking a
         // surface for which crossing will result leaving the volume
         return this->complex_intersect(state,
@@ -637,6 +642,82 @@ CELER_FUNCTION auto SimpleUnitTracker::complex_intersect(
 
 //---------------------------------------------------------------------------//
 /*!
+ * Sort the leading intersections for \c complex_intersect.
+ *
+ * Found by CDES.
+ *
+ * What: insertion-sort only the entries with distance < \c max_search_dist
+ * ("near" entries) into the front of \c temp_next.isect and return their
+ * count, so \c complex_intersect walks only that prefix. There are usually
+ * one or two entries, where an insertion sort is much cheaper than the heap
+ * sort (\c celeritas::sort) it replaces.
+ *
+ * Why it is exact:
+ * - \c complex_intersect walks the sorted list and returns "no
+ *   intersection" at the first distance >= \c max_search_dist, and also at
+ *   the end of the list. Far entries sort after every near entry, so walking
+ *   only the sorted near prefix gives the same result.
+ * - If the near distances are pairwise distinct, the sorted prefix is unique,
+ *   so it equals the heap sort's prefix exactly.
+ * - On an exact tie between near distances the heap sort's order of the
+ *   tied entries depends on every entry, so the identity order (filled by
+ *   \c CalcIntersections: isect[i] = i) is restored and the original full
+ *   heap sort is run; the full count is returned.
+ *
+ * In this code \c CalcIntersections already stores only distances <=
+ * the search distance, so the only entries dropped are those exactly equal
+ * to it (which \c complex_intersect would also reject).
+ *
+ * \return Number of sorted entries to walk (zero if none is near)
+ */
+CELER_FUNCTION size_type SimpleUnitTracker::sort_near_isect(
+    LocalState const& state,
+    size_type num_isect,
+    real_type max_search_dist) const
+{
+    size_type* const isect = state.temp_next.isect;
+    real_type const* const dist = state.temp_next.distance;
+    size_type num_near = 0;
+    bool has_tie = false;
+    for (size_type i = 0; i != num_isect; ++i)
+    {
+        real_type const d = dist[i];
+        if (d < max_search_dist)
+        {
+            size_type j = num_near;
+            while (j > 0 && dist[isect[j - 1]] > d)
+            {
+                isect[j] = isect[j - 1];
+                --j;
+            }
+            // An equal value would sit just below the insertion point
+            has_tie = has_tie || (j > 0 && dist[isect[j - 1]] == d);
+            isect[j] = i;
+            ++num_near;
+        }
+    }
+
+    if (num_near == 0 || !has_tie)
+    {
+        return num_near;
+    }
+
+    // Exact tie: reproduce the original order bit for bit
+    for (size_type i = 0; i != num_isect; ++i)
+    {
+        isect[i] = i;
+    }
+    celeritas::sort(state.temp_next.isect,
+                    state.temp_next.isect + num_isect,
+                    [&state](size_type a, size_type b) {
+                        return state.temp_next.distance[a]
+                               < state.temp_next.distance[b];
+                    });
+    return num_isect;
+}
+
+//---------------------------------------------------------------------------//
+/*!
  * Calculate the distance from the background volume to enter any other volume.
  *
  * This function is accelerated by the BVH, which is given a functor for
@@ -703,13 +784,15 @@ CELER_FUNCTION auto SimpleUnitTracker::background_intersect(
             return {};
         }
 
-        // Sort valid intersection distances in ascending order
-        celeritas::sort(state.temp_next.isect,
-                        state.temp_next.isect + num_isect,
-                        [&state](size_type a, size_type b) {
-                            return state.temp_next.distance[a]
-                                   < state.temp_next.distance[b];
-                        });
+        // Sort the in-range intersection distances in ascending order and
+        // drop the rest (see sort_near_isect)
+        num_isect = this->sort_near_isect(state, num_isect, cur_max_dist);
+        if (num_isect == 0)
+        {
+            // Every stored distance equals cur_max_dist: complex_intersect
+            // would return "no intersection" at the first entry
+            return {};
+        }
 
         // Call complex_intersect with a target sense of "inside," because we
         // are seeking a surface for which crossing will result in entering the
