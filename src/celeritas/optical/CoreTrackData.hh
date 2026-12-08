@@ -6,6 +6,8 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
+#include <cstdint>
+
 #include "corecel/Assert.hh"
 #include "corecel/data/Collection.hh"
 #include "corecel/random/data/RngData.hh"
@@ -112,6 +114,13 @@ struct CoreStateData
     DetectorStateData<W, M> detectors;
     TrackInitStateData<W, M> init;
 
+    //! Propagation thread-to-slot permutation (sorted by depth), sort keys
+    Items<TrackSlotId> thread_slots;
+    Items<std::uint8_t> thread_keys;
+    //! Compacted boundary-crossing slot list and its length
+    Items<TrackSlotId> boundary_slots;
+    Collection<size_type, W, M> num_thread_slots;
+
     //! Unique identifier for "thread-local" data.
     StreamId stream_id;
 
@@ -138,6 +147,10 @@ struct CoreStateData
         sim = other.sim;
         detectors = other.detectors;
         init = other.init;
+        thread_slots = other.thread_slots;
+        thread_keys = other.thread_keys;
+        boundary_slots = other.boundary_slots;
+        num_thread_slots = other.num_thread_slots;
         stream_id = other.stream_id;
         return *this;
     }

@@ -6,6 +6,7 @@
 //---------------------------------------------------------------------------//
 #include "CoreTrackData.hh"
 
+#include "corecel/data/CollectionAlgorithms.hh"
 #include "corecel/data/CollectionBuilder.hh"
 
 namespace celeritas
@@ -41,6 +42,12 @@ void resize(CoreStateData<Ownership::value, M>* state,
     resize(&state->sim, size);
     resize(&state->detectors, size);
     resize(&state->init, stream_id, size);
+    resize(&state->thread_slots, size);
+    // Valid permutation even before the first propagation sort
+    fill_sequence(&state->thread_slots, stream_id);
+    resize(&state->thread_keys, size);
+    resize(&state->boundary_slots, size);
+    resize(&state->num_thread_slots, 1);
     state->stream_id = stream_id;
 
     CELER_ENSURE(*state);
