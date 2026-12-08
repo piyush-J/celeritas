@@ -260,6 +260,39 @@ TEST_F(PackedLogicTest, face_records)
     EXPECT_EQ(0, rec.position);
 }
 
+TEST_F(PackedLogicTest, clauses)
+{
+    LocalVolumeView clauses = this->find_view("clauses");
+    EXPECT_TRUE(clauses.clause_logic());
+    EXPECT_FALSE(this->find_view("box").clause_logic());
+    EXPECT_FALSE(this->find_view("negated").clause_logic());
+    EXPECT_FALSE(this->find_view("or_of_and").clause_logic());
+
+    // Literal byte: face ID in bits 0-5, required "outside" sense in bit 6,
+    // end of clause in bit 7
+    this->check_all_senses(clauses, [&clauses](auto&& calc_sense) {
+        bool clause = false;
+        for (std::uint8_t lit : clauses.clause_literals())
+        {
+            if (!clause)
+            {
+                FaceId face{static_cast<FaceId::size_type>(lit & 0x3fu)};
+                clause = (static_cast<bool>(calc_sense(face))
+                          == static_cast<bool>(lit & 0x40u));
+            }
+            if (lit & 0x80u)
+            {
+                if (!clause)
+                {
+                    return false;
+                }
+                clause = false;
+            }
+        }
+        return true;
+    });
+}
+
 //---------------------------------------------------------------------------//
 }  // namespace test
 }  // namespace detail
