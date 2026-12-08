@@ -6,11 +6,14 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
+#include <type_traits>
+
 #include "corecel/Assert.hh"
 #include "corecel/cont/Array.hh"
 #include "corecel/math/Algorithms.hh"
 #include "corecel/math/ArrayUtils.hh"
 #include "corecel/math/NumericLimits.hh"
+#include "orange/surf/detail/AnyPlaneAligned.hh"
 
 #include "Types.hh"
 #include "Utils.hh"
@@ -197,16 +200,23 @@ class CalcIntersections
     template<class S>
     CELER_FUNCTION SignedSense cheap_sense(S const& surf) const
     {
-        constexpr SurfaceType st = S::surface_type();
-        if constexpr (st == SurfaceType::px || st == SurfaceType::py
-                      || st == SurfaceType::pz)
+        if constexpr (std::is_same_v<S, AnyPlaneAligned>)
         {
             return surf.calc_sense(pos_);
         }
         else
         {
-            CELER_DISCARD(surf);
-            return SignedSense::on;
+            constexpr SurfaceType st = S::surface_type();
+            if constexpr (st == SurfaceType::px || st == SurfaceType::py
+                          || st == SurfaceType::pz)
+            {
+                return surf.calc_sense(pos_);
+            }
+            else
+            {
+                CELER_DISCARD(surf);
+                return SignedSense::on;
+            }
         }
     }
 };
